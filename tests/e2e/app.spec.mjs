@@ -1,3 +1,4 @@
+import QRCode from 'qrcode';
 import { Buffer } from 'node:buffer';
 
 import { expect, openApp, selectFormat, test, useMemoryClipboard } from './fixtures.mjs';
@@ -284,6 +285,60 @@ test('QR generation downloads, round-trips locally, and reports deterministic li
   await expect(panel.getByRole('status')).toContainText(
     'not a supported PNG, JPEG, GIF, or WebP image',
   );
+});
+
+test('QR decoding handles dense, transparent, and non-UTF-8 codes honestly', async ({
+  page,
+}) => {
+  await openApp(page);
+  const panel = await selectFormat(page, 'QR');
+  const status = panel.getByRole('status');
+  const output = panel.getByLabel('Decoded text');
+  const decode = buffer =>
+    panel.getByLabel('QR image').setInputFiles({
+      name: 'code.png',
+      mimeType: 'image/png',
+      buffer,
+    });
+
+  // Dense codes must survive a download and a second read.
+  const dense = 'aB3x/_k~'.repeat(270);
+  await panel.getByLabel('Text to encode').fill(dense);
+  await panel.getByRole('button', { name: 'Generate QR' }).click();
+  await expect(status).toContainText('ready to download');
+  const src = await panel
+    .getByRole('img', { name: 'Generated QR code' })
+    .getAttribute('src');
+  await decode(Buffer.from(src.split(',')[1], 'base64'));
+  await expect(output).toHaveValue(dense);
+
+  await decode(
+    await QRCode.toBuffer('transparent', {
+      width: 300,
+      color: { dark: '#000000ff', light: '#00000000' },
+    }),
+  );
+  await expect(output).toHaveValue('transparent');
+
+  await decode(
+    await QRCode.toBuffer('https://good.example\n@evil.example/', { width: 300 }),
+  );
+  await expect(output).toHaveValue('https://good.example\n@evil.example/');
+  await expect(
+    panel.getByRole('link', { name: 'Open decoded URL' }),
+  ).toHaveCount(0);
+
+  await decode(
+    await QRCode.toBuffer(
+      [
+        { data: '12345678', mode: 'numeric' },
+        { data: Buffer.from([0x93, 0xfa, 0x96, 0x7b]), mode: 'byte' },
+      ],
+      { width: 300 },
+    ),
+  );
+  await expect(status).toContainText('not UTF-8 text');
+  await expect(output).toHaveValue('');
 });
 
 test('320px layout has no horizontal overflow and keeps tap targets usable', async ({

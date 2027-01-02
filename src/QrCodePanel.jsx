@@ -9,9 +9,13 @@ import {
 import { getCharacterLabel } from './format-config.jsx';
 import {
   getQrCanvasSize,
+  getQrModuleScale,
+  hasUnreadableQrBytes,
   inspectQrImage,
+  isOpenableUrl,
   isQrCapacityError,
   MAX_QR_IMAGE_BYTES,
+  QR_MARGIN_MODULES,
   qrImageDimensionsMatch,
 } from './qr-image.mjs';
 import StatusMessage from './StatusMessage.jsx';
@@ -86,7 +90,11 @@ const QrCodePanel = ({ hidden }) => {
     setStatus({ tone: 'loading', source: 'text', message: 'Generating QR code…' });
     try {
       const { default: QRCode } = await import('qrcode');
-      const url = await QRCode.toDataURL(sourceText, { width: 240, margin: 2 });
+      const { modules } = QRCode.create(sourceText);
+      const url = await QRCode.toDataURL(sourceText, {
+        scale: getQrModuleScale(modules.size),
+        margin: QR_MARGIN_MODULES,
+      });
       if (requestId !== generateRequestId.current) return;
       setImgSrc(url);
       setGeneratedText(sourceText);
@@ -220,6 +228,9 @@ const QrCodePanel = ({ hidden }) => {
         );
         canvas.width = canvasSize.width;
         canvas.height = canvasSize.height;
+        // Transparent pixels would otherwise be read as black.
+        context.fillStyle = '#fff';
+        context.fillRect(0, 0, canvasSize.width, canvasSize.height);
         context.drawImage(img, 0, 0, canvasSize.width, canvasSize.height);
         const imageData = context.getImageData(
           0,
@@ -237,6 +248,15 @@ const QrCodePanel = ({ hidden }) => {
             tone: 'error',
             source: 'file',
             message: 'No QR code was found in that image. Try a sharper, uncropped image.',
+          });
+          return;
+        }
+        if (hasUnreadableQrBytes(code.chunks)) {
+          setHasDecoded(false);
+          setStatus({
+            tone: 'error',
+            source: 'file',
+            message: 'This QR code contains data that is not UTF-8 text, so it cannot be shown correctly.',
           });
           return;
         }
@@ -365,6 +385,8 @@ const QrCodePanel = ({ hidden }) => {
             name="qr-text"
             rows={3}
             placeholder="Text or URL"
+            spellCheck={false}
+            autoCapitalize="none"
             value={text}
             onChange={event => updateQrText(event.target.value)}
             aria-describedby="qr-text-help"
@@ -494,7 +516,7 @@ const QrCodePanel = ({ hidden }) => {
           <span>{copyState === 'copied' ? 'Copied' : 'Copy decoded text'}</span>
         </button>
 
-        {/^https?:\/\//i.test(decoded) && (
+        {isOpenableUrl(decoded) && (
           <a
             href={decoded}
             target="_blank"
