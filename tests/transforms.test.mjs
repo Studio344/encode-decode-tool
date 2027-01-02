@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 
 import {
   getQrCanvasSize,
+  getQrModuleScale,
+  hasUnreadableQrBytes,
   inspectQrImage,
+  isOpenableUrl,
   isQrCapacityError,
   MAX_QR_IMAGE_BYTES,
   qrImageDimensionsMatch,
@@ -332,6 +335,34 @@ test('JWT decoding validates segment JSON, algorithms, and signatures', () => {
     () => decodeValue('JWT', 'eyJhbGciOiJub25lIn0.W10.'),
     /invalid-jwt-json/,
   );
+});
+
+test('QR images use a whole number of pixels per module, and never fewer than four', () => {
+  assert.equal(getQrModuleScale(21), 10);
+  assert.equal(getQrModuleScale(177), 4);
+});
+
+test('QR byte chunks that are not UTF-8 are reported instead of dropped', () => {
+  const numeric = { type: 'numeric', text: '12345678' };
+  const utf8 = { type: 'byte', bytes: [0x41], text: 'A' };
+  const shiftJis = { type: 'byte', bytes: [0x93, 0xfa], text: '' };
+  assert.equal(hasUnreadableQrBytes([numeric, utf8]), false);
+  assert.equal(hasUnreadableQrBytes([{ type: 'byte', bytes: [], text: '' }]), false);
+  assert.equal(hasUnreadableQrBytes([numeric, shiftJis]), true);
+});
+
+test('only a decoded value that is a single URL can be opened', () => {
+  assert.equal(isOpenableUrl('https://example.com/a?b=c#d'), true);
+  assert.equal(isOpenableUrl('HTTP://EXAMPLE.COM'), true);
+  for (const value of [
+    'https://good.example\n@evil.example/',
+    'https://example.com and more text',
+    'https://example.com\thidden',
+    'javascript:alert(1)',
+    'https://',
+  ]) {
+    assert.equal(isOpenableUrl(value), false, JSON.stringify(value));
+  }
 });
 
 test('QR canvas sizing bounds decoded pixel memory', () => {

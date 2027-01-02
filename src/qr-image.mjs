@@ -190,6 +190,27 @@ export const inspectQrImage = bytes => {
   };
 };
 
+export const QR_MARGIN_MODULES = 2;
+const MIN_QR_IMAGE_EDGE = 240;
+const MIN_QR_MODULE_PIXELS = 4;
+
+// A whole number of pixels per module keeps dense codes readable.
+export const getQrModuleScale = moduleCount =>
+  Math.max(
+    MIN_QR_MODULE_PIXELS,
+    Math.ceil(MIN_QR_IMAGE_EDGE / (moduleCount + 2 * QR_MARGIN_MODULES)),
+  );
+
+// jsQR leaves the text of a byte chunk empty when the bytes are not UTF-8.
+export const hasUnreadableQrBytes = chunks =>
+  chunks.some(
+    chunk => chunk.type === 'byte' && chunk.bytes.length > 0 && !chunk.text,
+  );
+
+// Browsers drop line breaks inside a URL, which can change the host opened.
+export const isOpenableUrl = text =>
+  /^https?:\/\/[^\s\u0000-\u001f\u007f]+$/i.test(text);
+
 export const isQrCapacityError = error =>
   error instanceof Error &&
   /amount of data is too big|code length overflow/i.test(error.message);

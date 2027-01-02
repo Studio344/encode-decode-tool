@@ -58,7 +58,7 @@ Report suspected vulnerabilities privately by following the [security policy](.g
 
 ## Live Demo
 
-You can access the live version of this tool on GitHub Pages: [https://himiyosh.github.io/encode-decode-tool/](https://himiyosh.github.io/encode-decode-tool/)
+You can access the live version of this tool on GitHub Pages: [https://studio344.github.io/encode-decode-tool/](https://studio344.github.io/encode-decode-tool/)
 
 ## GitHub Copilot customization
 
