@@ -135,6 +135,10 @@ test('CodeQL scans JavaScript and TypeScript without duplicating the CI build', 
   assert.match(codeqlWorkflow, /build-mode:\s+none/);
   assert.match(codeqlWorkflow, /github\/codeql-action\/init@[a-f0-9]{40}/);
   assert.match(codeqlWorkflow, /github\/codeql-action\/analyze@[a-f0-9]{40}/);
+  const codeqlVersions = new Set(
+    [...codeqlWorkflow.matchAll(/github\/codeql-action\/[a-z-]+@([a-f0-9]{40})/g)].map((match) => match[1]),
+  );
+  assert.equal(codeqlVersions.size, 1, 'init and analyze must be the same version');
   assert.doesNotMatch(codeqlWorkflow, /\b(?:autobuild|npm|npx|pnpm|yarn)\b/);
 });
 
